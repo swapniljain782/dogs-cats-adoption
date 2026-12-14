@@ -10,6 +10,7 @@ spec:
     requests:
       storage: 10Gi
   storageClassName: standard
+
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -28,8 +29,14 @@ spec:
     spec:
       containers:
         - name: minio
-          image: minio/minio:RELEASE.2024-01-16T16-07-38Z
-          command: ["minio", "server", "/data", "--console-address", ":9001"]
+          image: pgsty/silo:latest
+          imagePullPolicy: IfNotPresent
+          command: ["silo"]
+          args:
+            - server
+            - /data
+            - --console-address
+            - ":9001"
           env:
             - name: MINIO_ROOT_USER
               value: mlflow
@@ -50,6 +57,7 @@ spec:
         - name: minio-data
           persistentVolumeClaim:
             claimName: mlflow-minio-pvc
+
 ---
 apiVersion: v1
 kind: Service
