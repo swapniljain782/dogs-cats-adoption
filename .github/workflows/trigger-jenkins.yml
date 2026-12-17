@@ -1,0 +1,41 @@
+
+name: Trigger Jenkins Pipeline
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trigger-jenkins:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger Jenkins
+        env:
+          JENKINS_URL: ${{ secrets.JENKINS_URL }}
+          JENKINS_USER: ${{ secrets.JENKINS_USER }}
+          JENKINS_API_TOKEN: ${{ secrets.JENKINS_API_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          test -n "$JENKINS_URL"
+          test -n "$JENKINS_USER"
+          test -n "$JENKINS_API_TOKEN"
+
+          JENKINS_URL="${JENKINS_URL%/}"
+
+          echo "Triggering Jenkins..."
+
+          curl --fail --silent --show-error \
+            --connect-timeout 15 \
+            --max-time 30 \
+            --user "$JENKINS_USER:$JENKINS_API_TOKEN" \
+            --request POST \
+            "$JENKINS_URL/job/pet-classifier-pipeline/build"
+
+          echo "Jenkins trigger request accepted."
