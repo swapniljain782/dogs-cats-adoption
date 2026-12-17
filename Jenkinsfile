@@ -58,7 +58,7 @@ pipeline {
         // pattern for non-interactive API-token auth and skips that flow
         // entirely: https://www.arthurkoziel.com/creating-argo-cd-service-account/
         ARGOCD_FLAGS     = '--grpc-web --insecure'
-        GIT_REPO_URL     = 'git@github.com:swapniljain782/dogs-cats-adoption.git'
+        GIT_REPO_URL     = 'git://jenkins.jenkins.svc.cluster.local:9418/pet-adoption.git'
         GIT_BRANCH       = 'main'
         // kubectl/kustomize/argocd live here (see deployment/k8s/jenkins.yaml's
         // initContainer) since the Jenkins controller pod doesn't run these
@@ -89,22 +89,13 @@ pipeline {
                         kustomize edit set image ${REGISTRY}/${IMAGE_NAME}=${REGISTRY}/${IMAGE_NAME}:${params.IMAGE_TAG}
                     """
                 }
-                withCredentials([sshUserPrivateKey(credentialsId: 'git-push-creds', keyFileVariable: 'SSH_KEY')]) {
-                    sh """
-                        # BatchMode=yes disables any interactive auth fallback (password/
-                        # keyboard-interactive prompts) - without it, a failed key auth
-                        # silently hangs waiting for input from a closed stdin until
-                        # GitHub's idle timeout kicks in (~10 min), instead of failing
-                        # immediately with a clear "Permission denied (publickey)".
-                        # ConnectTimeout bounds the initial TCP/handshake phase too.
-                        export GIT_SSH_COMMAND="ssh -i \$SSH_KEY -o StrictHostKeyChecking=no -o BatchMode=yes -o ConnectTimeout=15"
-                        git config user.email "jenkins-ci@pet-adoption.local"
-                        git config user.name "jenkins-ci"
-                        git add deployment/k8s/kustomization.yaml
-                        git commit -m "deploy: pet-classifier:${params.IMAGE_TAG} [jenkins-cd]" || echo "No changes to commit (tag already deployed)"
-                        git push ${GIT_REPO_URL} HEAD:${GIT_BRANCH}
-                    """
-                }
+                sh """
+                    git config user.email "jenkins-ci@pet-adoption.local"
+                    git config user.name "jenkins-ci"
+                    git add deployment/k8s/kustomization.yaml
+                    git commit -m "deploy: pet-classifier:${params.IMAGE_TAG} [jenkins-cd]" || echo "No changes to commit (tag already deployed)"
+                    git push ${GIT_REPO_URL} HEAD:${GIT_BRANCH}
+                """
             }
         }
 

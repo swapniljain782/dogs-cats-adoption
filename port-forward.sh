@@ -112,7 +112,7 @@ start_all() {
     echo -e "    ${YELLOW}└─${NC} Login: admin / admin"
 
     # ── 6. Jenkins ─────────────────────────────────────────────────────────
-    kubectl port-forward -n jenkins "$JENKINS_SVC" "${JENKINS_PORT}:8080" &>/dev/null &
+    kubectl port-forward -n jenkins --address=0.0.0.0 "$JENKINS_SVC" "${JENKINS_PORT}:8080" &>/dev/null &
     echo $! >> "$PIDFILE"
     echo -e "  ${GREEN}✓${NC} Jenkins                      → http://localhost:${JENKINS_PORT}"
 
