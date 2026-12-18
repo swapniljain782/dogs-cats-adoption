@@ -27,4 +27,4 @@ images:
   newTag: local
 - name: ghcr.io/swapniljain782/dogs-cats-adoption/pet-classifier
   newName: ghcr.io/swapniljain782/dogs-cats-adoption/pet-classifier
-  newTag: 9f95f2c0d744e1ee4a99710b2950deedf79702ee
+  newTag: 5c558c4377f1d325ae50114f2ca9c5a0eb31d52d
