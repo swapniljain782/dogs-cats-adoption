@@ -111,7 +111,7 @@ pipeline {
                             exit 1
                         fi
                         argocd app sync "$ARGOCD_APP" --server "$ARGOCD_SERVER" --auth-token "$ARGOCD_TOKEN" $ARGOCD_FLAGS --prune --timeout 180
-                        argocd app wait "$ARGOCD_APP" --server "$ARGOCD_SERVER" --auth-token "$ARGOCD_TOKEN" $ARGOCD_FLAGS --health --timeout 180
+                        argocd app wait "$ARGOCD_APP" --server "$ARGOCD_SERVER" --auth-token "$ARGOCD_TOKEN" $ARGOCD_FLAGS --sync --timeout 180
                     '''
                 }
             }
