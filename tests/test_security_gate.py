@@ -60,6 +60,7 @@ def gate_args(reports):
         model_file=reports.model,
         model_checksum=reports.checksum,
         output=reports.output,
+        summary=reports.summary,
     )
 
 
