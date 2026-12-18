@@ -37,8 +37,8 @@ spec:
           # + kubectl/kustomize/argocd baked in) - NOT jenkins/inbound-agent,
           # which is an agent image that crashes when run as a standalone
           # controller (it has no web UI, it only connects outward via JNLP).
-          image: ghcr.io/swapniljain782/dogs-cats-adoption/jenkins-agent:latest
-          imagePullPolicy: IfNotPresent
+          image: jenkins-agent:latest
+          imagePullPolicy: Never
           ports:
             - containerPort: 8080
           volumeMounts:

@@ -58,7 +58,7 @@ pipeline {
         // pattern for non-interactive API-token auth and skips that flow
         // entirely: https://www.arthurkoziel.com/creating-argo-cd-service-account/
         ARGOCD_FLAGS     = '--grpc-web --insecure'
-        GIT_REPO_URL     = 'git://jenkins.jenkins.svc.cluster.local:9418/pet-adoption.git'
+        GIT_REPO_URL     = 'https://github.com/swapniljain782/dogs-cats-adoption.git'
         GIT_BRANCH       = 'main'
         // kubectl/kustomize/argocd live here (see deployment/k8s/jenkins.yaml's
         // initContainer) since the Jenkins controller pod doesn't run these
