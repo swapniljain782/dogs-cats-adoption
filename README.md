@@ -272,6 +272,11 @@ python src/models/train.py --data data/processed --epochs 10 --batch-size 32 --l
 
 Training logs params, metrics, and confusion matrix to MLflow, writes model to `artifacts/model.pt`.
 
+The MLflow server image now uses MLflow 3.x. Before upgrading an existing
+PostgreSQL tracking store, back up the database and run `mlflow db upgrade
+<backend-store-uri>` with the new MLflow image. The deployment does not run
+this schema migration automatically.
+
 ### 4. Run Locally
 
 ```bash

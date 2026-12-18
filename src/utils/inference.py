@@ -23,7 +23,7 @@ def load_model(model_path: str = "artifacts/model.pt"):
             f"Model checkpoint not found at {path}. Run src/models/train.py first."
         )
     model = build_model(num_classes=2)
-    state_dict = torch.load(path, map_location=_DEVICE)
+    state_dict = torch.load(path, map_location=_DEVICE, weights_only=True)
     model.load_state_dict(state_dict)
     model.to(_DEVICE)
     model.eval()

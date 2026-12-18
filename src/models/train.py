@@ -186,7 +186,9 @@ def main():
                 torch.save(model.state_dict(), args.out_model)
 
         # Final test-set evaluation + confusion matrix
-        model.load_state_dict(torch.load(args.out_model, map_location=device))
+        model.load_state_dict(
+            torch.load(args.out_model, map_location=device, weights_only=True)
+        )
         test_loss, test_acc, y_true, y_pred = evaluate(model, test_loader, device, criterion)
         mlflow.log_metrics({"test_loss": test_loss, "test_accuracy": test_acc})
 

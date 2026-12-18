@@ -8,12 +8,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir \
-    mlflow==2.14.1 \
+    mlflow==3.11.0 \
     psycopg2-binary==2.9.9 \
     boto3==1.34.0 \
     scikit-learn==1.5.0 \
-    torch==2.3.1 \
-    torchvision==0.18.1 \
+    torch==2.6.0 \
+    torchvision==0.21.0 \
+    Pillow==13.0.0 \
     --extra-index-url https://download.pytorch.org/whl/cpu
 
 EXPOSE 5000
