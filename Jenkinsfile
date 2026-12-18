@@ -89,13 +89,15 @@ pipeline {
                         kustomize edit set image ${REGISTRY}/${IMAGE_NAME}=${REGISTRY}/${IMAGE_NAME}:${params.IMAGE_TAG}
                     """
                 }
-                sh """
-                    git config user.email "jenkins-ci@pet-adoption.local"
-                    git config user.name "jenkins-ci"
-                    git add deployment/k8s/kustomization.yaml
-                    git commit -m "deploy: pet-classifier:${params.IMAGE_TAG} [jenkins-cd]" || echo "No changes to commit (tag already deployed)"
-                    git push ${GIT_REPO_URL} HEAD:${GIT_BRANCH}
-                """
+                withCredentials([usernamePassword(credentialsId: 'github-token', usernameVariable: 'GIT_USERNAME', passwordVariable: 'GIT_PASSWORD')]) {
+                    sh """
+                        git config user.email "jenkins-ci@pet-adoption.local"
+                        git config user.name "jenkins-ci"
+                        git add deployment/k8s/kustomization.yaml
+                        git commit -m "deploy: pet-classifier:${params.IMAGE_TAG} [jenkins-cd]" || echo "No changes to commit (tag already deployed)"
+                        git push "https://\${GIT_USERNAME}:\${GIT_PASSWORD}@github.com/swapniljain782/dogs-cats-adoption.git" HEAD:\${GIT_BRANCH}
+                    """
+                }
             }
         }
 
