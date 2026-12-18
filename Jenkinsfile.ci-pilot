@@ -40,6 +40,7 @@ spec:
         timestamps()
         timeout(time: 30, unit: 'MINUTES')
         disableConcurrentBuilds()
+        skipDefaultCheckout(true)
     }
 
     stages {
@@ -47,13 +48,8 @@ spec:
             steps {
                 script {
                     env.CI_START_MS = currentBuild.startTimeInMillis.toString()
-                }
-                checkout scm
-                script {
-                    env.CI_COMMIT = sh(
-                        script: 'git rev-parse HEAD',
-                        returnStdout: true
-                    ).trim()
+                    def checkoutInfo = checkout scm
+                    env.CI_COMMIT = checkoutInfo.GIT_COMMIT ?: 'unknown'
                 }
                 container('python') {
                     script {
