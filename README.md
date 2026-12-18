@@ -334,11 +334,13 @@ kubectl port-forward -n argocd svc/argocd-server 8080:443
 ┌──────────────────────────────────────────────────────────────────┐
 │                    GitHub Actions CI                             │
 │                                                                  │
-│  push/PR ──► pytest ──► docker build ──► push to ghcr.io        │
-│              tests      (multi-arch)     :<git-sha> + :latest    │
-│                                  │                               │
-│                                  ▼                               │
-│              trigger Jenkins CD (POST /buildWithParameters)      │
+│  push/PR ──► pytest ──► build multi-arch image                   │
+│                           │                                      │
+│           push only: push + sign image                           │
+│                           ▼                                      │
+│  push only: Gitleaks, Bandit, Trivy, Syft, hash, Cosign, policy  │
+│             approve ──► trigger Jenkins CD                       │
+│             review/reject ──► block deployment                   │
 └──────────────────────────────────────────────────────────────────┘
                                   │
                                   ▼
@@ -363,11 +365,50 @@ kubectl port-forward -n argocd svc/argocd-server 8080:443
 └──────────────────────────────────────────────────────────────────┘
 ```
 
+The GitHub Actions security gate runs before Jenkins CD. It creates a
+redacted Gitleaks report, Bandit and Trivy findings, an image SBOM, scans the
+model with PickleScan, and verifies the model SHA-256 and image Cosign
+signature. CISA KEV-listed vulnerabilities, Critical CVEs, detected secrets,
+or failed integrity checks reject the build;
+High/unknown CVEs and Medium/High Bandit findings require manual review.
+Only `approve` can trigger Jenkins deployment. Review/reject decisions and
+scanner errors block that trigger. The initial gate is deterministic; the
+KEV-within-90-days classifier and context-aware thresholds will be added
+after the dissertation dataset and model are validated. The image is pushed
+before scanning so Trivy and Syft can inspect the registry artifact; this gate
+blocks Jenkins deployment but does not prevent GHCR publication.
+
+### KEV-within-90-day research data
+
+The CVE research collector is separate from the cats-vs-dogs training pipeline.
+It retrieves publication records from the NVD CVE API 2.0 and a CISA KEV
+catalog snapshot, then writes raw JSONL/JSON, a normalized JSONL dataset, and
+collection metadata under `data/cve_research/` (ignored by Git).
+
+Set `NVD_API_KEY` in a local environment or secret manager; do not paste it in
+chat, put it in a command argument, or commit it. The collector reads only this
+environment variable and can run without it at NVD's lower anonymous rate.
+
+```bash
+python scripts/collect_cve_dataset.py --start-date 2022-01-01
+```
+
+By default, the CISA catalog's `dateReleased` is the as-of date, and the end
+date is set 90 days earlier. The collector rejects later end dates, preventing
+unmatured observations from entering the labeled dataset. A label is `1` when
+KEV `dateAdded` falls from CVE publication through day 90 inclusive; otherwise
+it is `0`. Records with inconsistent dates are excluded. Metadata includes
+source hashes and records that NVD's current API is not a historical
+as-published snapshot; CVSS, CWE, and description fields may have changed
+since publication and must not automatically be treated as point-in-time
+features. Use `--output-dir` for a new snapshot location; use `--overwrite`
+only when intentionally replacing an existing collection.
+
 ### Jenkins Credentials
 
 | Credential ID | Type | Purpose |
 |---------------|------|---------|
-| `git-push-creds` | SSH key | Push kustomization.yaml changes to main |
+| `github-token` | Username/password | Push kustomization.yaml changes to main |
 | `argocd-auth-token` | Secret text | ArgoCD API token for ci-deployer role |
 | `pet-classifier-api-key` | Secret text | API key for smoke test (optional) |
 

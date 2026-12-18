@@ -1,0 +1,6 @@
+[allowlist]
+description = "Known placeholder key in the documented Kubernetes Secret template."
+regexes = [
+  '''CHANGE-ME-placeholder-key''',
+  '''Q0hBTkdFLU1FLXBsYWNlaG9sZGVyLWtleQ==''',
+]
