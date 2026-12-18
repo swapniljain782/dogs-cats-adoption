@@ -107,11 +107,11 @@ spec:
     post {
         always {
             script {
-                def elapsedSeconds = { String start, String end ->
+                def elapsedMillis = { String start, String end ->
                     if (!start || !end) {
                         return null
                     }
-                    return Math.round((end.toLong() - start.toLong()) / 10.0) / 100.0
+                    return end.toLong() - start.toLong()
                 }
                 def finishedAt = System.currentTimeMillis().toString()
                 def metrics = [
@@ -119,18 +119,18 @@ spec:
                     python: env.CI_PYTHON_VERSION ?: 'unknown',
                     architecture: env.CI_ARCH ?: 'unknown',
                     result: currentBuild.currentResult,
-                    dependency_install_seconds: elapsedSeconds(
+                    dependency_install_ms: elapsedMillis(
                         env.DEPENDENCY_INSTALL_START_MS,
                         env.DEPENDENCY_INSTALL_END_MS ?: finishedAt
                     ),
-                    test_seconds: elapsedSeconds(env.TEST_START_MS, env.TEST_END_MS ?: finishedAt),
-                    pipeline_seconds: elapsedSeconds(env.CI_START_MS, finishedAt)
+                    test_ms: elapsedMillis(env.TEST_START_MS, env.TEST_END_MS ?: finishedAt),
+                    pipeline_ms: elapsedMillis(env.CI_START_MS, finishedAt)
                 ]
                 writeFile(
                     file: 'ci-timing.json',
                     text: groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(metrics)) + '\n'
                 )
-                currentBuild.description = "${metrics.result} | ${metrics.pipeline_seconds}s | ${metrics.commit}"
+                currentBuild.description = "${metrics.result} | ${metrics.pipeline_ms}ms | ${metrics.commit}"
             }
             junit testResults: 'pytest-report.xml', allowEmptyResults: true
             archiveArtifacts artifacts: 'ci-timing.json,pytest-report.xml', allowEmptyArchive: true
