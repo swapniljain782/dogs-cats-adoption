@@ -1,0 +1,106 @@
+pipeline {
+    agent {
+        label 'python-agent'
+    }
+
+    options {
+        timestamps()
+        timeout(time: 30, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                script {
+                    env.CI_START_MS = currentBuild.startTimeInMillis.toString()
+                }
+                checkout scm
+                script {
+                    env.CI_COMMIT = sh(
+                        script: 'git rev-parse HEAD',
+                        returnStdout: true
+                    ).trim()
+                }
+                container('python') {
+                    script {
+                        env.CI_PYTHON_VERSION = sh(
+                            script: 'python3 --version',
+                            returnStdout: true
+                        ).trim()
+                        env.CI_ARCH = sh(
+                            script: 'uname -m',
+                            returnStdout: true
+                        ).trim()
+                    }
+                }
+            }
+        }
+
+        stage('Install dependencies') {
+            steps {
+                container('python') {
+                    script {
+                        env.DEPENDENCY_INSTALL_START_MS = System.currentTimeMillis().toString()
+                    }
+                    sh '''
+                        python -m pip install --disable-pip-version-check --upgrade pip
+                        python -m pip install --disable-pip-version-check \
+                          --extra-index-url https://download.pytorch.org/whl/cpu \
+                          -r requirements.txt
+                    '''
+                    script {
+                        env.DEPENDENCY_INSTALL_END_MS = System.currentTimeMillis().toString()
+                    }
+                }
+            }
+        }
+
+        stage('Run unit tests') {
+            steps {
+                container('python') {
+                    script {
+                        env.TEST_START_MS = System.currentTimeMillis().toString()
+                    }
+                    sh 'python -m pytest -v --junitxml=pytest-report.xml'
+                    script {
+                        env.TEST_END_MS = System.currentTimeMillis().toString()
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            script {
+                def elapsedSeconds = { String start, String end ->
+                    if (!start || !end) {
+                        return null
+                    }
+                    return Math.round((end.toLong() - start.toLong()) / 10.0) / 100.0
+                }
+                def finishedAt = System.currentTimeMillis().toString()
+                def metrics = [
+                    commit: env.CI_COMMIT ?: 'unknown',
+                    python: env.CI_PYTHON_VERSION ?: 'unknown',
+                    architecture: env.CI_ARCH ?: 'unknown',
+                    result: currentBuild.currentResult,
+                    dependency_install_seconds: elapsedSeconds(
+                        env.DEPENDENCY_INSTALL_START_MS,
+                        env.DEPENDENCY_INSTALL_END_MS ?: finishedAt
+                    ),
+                    test_seconds: elapsedSeconds(env.TEST_START_MS, env.TEST_END_MS ?: finishedAt),
+                    pipeline_seconds: elapsedSeconds(env.CI_START_MS, finishedAt)
+                ]
+                writeFile(
+                    file: 'ci-timing.json',
+                    text: groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(metrics)) + '\n'
+                )
+                currentBuild.description = "${metrics.result} | ${metrics.pipeline_seconds}s | ${metrics.commit}"
+            }
+            junit testResults: 'pytest-report.xml', allowEmptyResults: true
+            archiveArtifacts artifacts: 'ci-timing.json,pytest-report.xml', allowEmptyArchive: true
+        }
+    }
+}

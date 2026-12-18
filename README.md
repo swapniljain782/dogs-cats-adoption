@@ -392,6 +392,18 @@ scan totals, reasons, and permitted next action. Rejections remain blocked
 before Jenkins; the full scanner reports and machine-readable decision are
 available in the `security-reports-<commit-sha>` workflow artifact.
 
+### Jenkins CI timing pilot
+
+`Jenkinsfile.ci-pilot` is a manual, tests-only benchmark. Configure a separate
+Jenkins Pipeline job to use this script path and the existing `python-agent`
+Kubernetes pod template. It installs the same `requirements.txt` used by GitHub
+Actions, runs pytest, and archives `ci-timing.json` and the JUnit report. The
+timing report separates dependency installation, test execution, and pipeline
+wall time. It does not build/push an image, run the security gate, or deploy;
+the existing GitHub Actions workflow remains authoritative until the benchmark
+is complete. Compare runs for the same commit, and keep cold-cache and
+warm-cache results separate.
+
 Before enabling manual-review approvals, create the `security-review`
 environment in repository settings, add the required reviewers, and then set
 the repository variable `SECURITY_REVIEW_PROTECTION_CONFIGURED=true`. The
