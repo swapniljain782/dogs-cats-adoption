@@ -249,12 +249,12 @@ jobs:
             --model-file artifacts/model.pt \
             --model-checksum artifacts/model.pt.sha256 \
             --image-ref "$IMAGE_REF" \
-            --output reports/security/decision.json
+            --output reports/security/decision.json \
+            --summary "$GITHUB_STEP_SUMMARY"
           result=$?
           set -e
           if [ "$result" -eq 2 ]; then
             echo "decision=manual_review" >> "$GITHUB_OUTPUT"
-            echo "Manual security review required. Deployment is held for approval." >> "$GITHUB_STEP_SUMMARY"
           elif [ "$result" -eq 0 ]; then
             echo "decision=approve" >> "$GITHUB_OUTPUT"
           else

@@ -6,6 +6,7 @@ import hashlib
 import json
 import string
 import sys
+from collections import Counter
 from pathlib import Path
 
 
@@ -47,6 +48,76 @@ def model_hash_matches(model_path: Path, checksum_path: Path) -> bool:
     except (OSError, UnicodeDecodeError, IndexError):
         return False
     return actual == expected
+
+
+def render_summary(report):
+    decision = report["decision"]
+    controls = {
+        "reject": (
+            "Deployment is blocked. Remediate the findings and rerun CI; "
+            "rejection cannot be overridden through manual review."
+        ),
+        "manual_review": (
+            "Deployment is held. A required reviewer must approve through the "
+            "protected `security-review` environment."
+        ),
+        "approve": (
+            "The policy gate passed. The workflow may continue to deployment "
+            "authorization and Jenkins."
+        ),
+    }
+    summary = [
+        "## Security gate",
+        "",
+        f"**Decision:** `{decision.upper()}`",
+        "",
+        controls[decision],
+        "",
+        f"**Image:** `{report['image_ref']}`  ",
+        f"**Policy version:** `{report['policy_version']}`  ",
+        f"**CISA KEV catalog date:** `{report['kev_catalog_date'] or 'unavailable'}`",
+        "",
+        "### Scan totals",
+        "",
+        "| Secrets | Bandit findings | Vulnerabilities | SBOM components | Model scan findings |",
+        "| ---: | ---: | ---: | ---: | ---: |",
+        "| "
+        + " | ".join(
+            str(report["counts"].get(key, 0))
+            for key in (
+                "secrets",
+                "bandit",
+                "vulnerabilities",
+                "sbom_components",
+                "model_scan_findings",
+            )
+        )
+        + " |",
+        "",
+        "### Decision reasons",
+        "",
+    ]
+    reasons = Counter(report["reasons"])
+    if reasons:
+        for reason, count in sorted(reasons.items()):
+            safe_reason = (
+                reason.replace("\n", " ").replace("|", "\\|").replace("`", "\\`")
+            )
+            summary.append(
+                f"- {safe_reason}" + (f" (x{count})" if count > 1 else "")
+            )
+    else:
+        summary.append("- No blocking or review findings.")
+    summary.extend(
+        [
+            "",
+            "Full scanner outputs and `decision.json` are available in the "
+            f"`security-reports-{report.get('commit_sha', '<commit-sha>')}` "
+            "workflow artifact when uploaded.",
+            "",
+        ]
+    )
+    return "\n".join(summary)
 
 
 def evaluate(args):
@@ -240,6 +311,7 @@ def main():
     parser.add_argument("--model-checksum", type=Path, required=True)
     parser.add_argument("--image-ref", default="unknown")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--summary", type=Path)
     args = parser.parse_args()
 
     try:
@@ -258,6 +330,9 @@ def main():
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n")
+    if args.summary:
+        with args.summary.open("a") as summary_file:
+            summary_file.write(render_summary(report))
     print(json.dumps(report, indent=2))
 
     if report["decision"] == "reject":

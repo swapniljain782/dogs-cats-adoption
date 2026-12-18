@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from scripts.security_gate import evaluate, main
+from scripts.security_gate import evaluate, main, render_summary
 
 
 @pytest.fixture
@@ -43,6 +43,7 @@ def reports(tmp_path):
         model=model,
         checksum=checksum,
         output=tmp_path / "reports" / "decision.json",
+        summary=tmp_path / "summary.md",
     )
 
 
@@ -80,6 +81,7 @@ def set_cli_args(monkeypatch, args):
             "--model-checksum", str(args.model_checksum),
             "--image-ref", "ghcr.io/example/image@sha256:abc",
             "--output", str(args.output),
+            "--summary", str(args.summary),
         ],
     )
 
@@ -225,3 +227,18 @@ def test_cli_malformed_report_writes_reject_and_returns_failure(reports, monkeyp
     assert output["decision"] == "reject"
     assert output["image_ref"] == "ghcr.io/example/image@sha256:abc"
     assert output["reasons"]
+    summary = args.summary.read_text()
+    assert "**Decision:** `REJECT`" in summary
+    assert "Deployment is blocked." in summary
+    assert "Cannot read valid JSON report" in summary
+
+
+def test_summary_groups_repeated_reasons_and_shows_manual_review_control(reports):
+    report = evaluate(gate_args(reports))
+    report["decision"] = "manual_review"
+    report["reasons"] = ["CVE-2025-4321 requires vulnerability review"] * 2
+
+    summary = render_summary(report)
+    assert "**Decision:** `MANUAL_REVIEW`" in summary
+    assert "protected `security-review` environment" in summary
+    assert "CVE-2025-4321 requires vulnerability review (x2)" in summary

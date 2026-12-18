@@ -377,6 +377,10 @@ KEV-within-90-days classifier and context-aware thresholds will be added
 after the dissertation dataset and model are validated. The image is pushed
 before scanning so Trivy and Syft can inspect the registry artifact; this gate
 blocks Jenkins deployment but does not prevent GHCR publication.
+Each GitHub Actions run also shows a security-gate summary with its decision,
+scan totals, reasons, and permitted next action. Rejections remain blocked
+before Jenkins; the full scanner reports and machine-readable decision are
+available in the `security-reports-<commit-sha>` workflow artifact.
 
 Before enabling manual-review approvals, create the `security-review`
 environment in repository settings, add the required reviewers, and then set
