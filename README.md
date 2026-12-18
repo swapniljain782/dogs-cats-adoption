@@ -368,15 +368,21 @@ kubectl port-forward -n argocd svc/argocd-server 8080:443
 The GitHub Actions security gate runs before Jenkins CD. It creates a
 redacted Gitleaks report, Bandit and Trivy findings, an image SBOM, scans the
 model with PickleScan, and verifies the model SHA-256 and image Cosign
-signature. CISA KEV-listed vulnerabilities, Critical CVEs, detected secrets,
-or failed integrity checks reject the build;
-High/unknown CVEs and Medium/High Bandit findings require manual review.
-Only `approve` can trigger Jenkins deployment. Review/reject decisions and
-scanner errors block that trigger. The initial gate is deterministic; the
+signature. CISA KEV-listed vulnerabilities, Critical CVEs, detected secrets, or failed integrity checks reject the build.
+High/unknown CVEs and Medium/High Bandit findings require manual review. On
+`main`, manual-review decisions wait for approval through the protected
+`security-review` GitHub Environment before deployment; rejects and scanner
+errors remain blocking. The initial gate is deterministic; the
 KEV-within-90-days classifier and context-aware thresholds will be added
 after the dissertation dataset and model are validated. The image is pushed
 before scanning so Trivy and Syft can inspect the registry artifact; this gate
 blocks Jenkins deployment but does not prevent GHCR publication.
+
+Before enabling manual-review approvals, create the `security-review`
+environment in repository settings, add the required reviewers, and then set
+the repository variable `SECURITY_REVIEW_PROTECTION_CONFIGURED=true`. The
+workflow fails closed while that variable is unset. Reviewers should inspect
+the `security-reports-<commit-sha>` artifact before approving.
 
 ### KEV-within-90-day research data
 

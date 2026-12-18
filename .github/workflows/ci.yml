@@ -122,6 +122,8 @@ jobs:
     needs: [test, build-and-push]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    outputs:
+      decision: ${{ steps.policy.outputs.decision }}
     permissions:
       contents: read
       packages: read
@@ -230,6 +232,7 @@ jobs:
             --output reports/security/kev.json
 
       - name: Apply security policy
+        id: policy
         env:
           IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.build-and-push.outputs.image_digest }}
         run: |
@@ -250,10 +253,14 @@ jobs:
           result=$?
           set -e
           if [ "$result" -eq 2 ]; then
-            echo "Manual security review required. Deployment is blocked." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+            echo "decision=manual_review" >> "$GITHUB_OUTPUT"
+            echo "Manual security review required. Deployment is held for approval." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$result" -eq 0 ]; then
+            echo "decision=approve" >> "$GITHUB_OUTPUT"
+          else
+            echo "decision=reject" >> "$GITHUB_OUTPUT"
+            exit "$result"
           fi
-          exit "$result"
 
       - name: Upload security reports
         if: always()
@@ -263,6 +270,57 @@ jobs:
           path: reports/security/
           if-no-files-found: warn
           retention-days: 30
+
+  security-review-config:
+    needs: security-gate
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.security-gate.outputs.decision == 'manual_review' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require protected environment configuration
+        env:
+          REVIEW_PROTECTION_CONFIGURED: ${{ vars.SECURITY_REVIEW_PROTECTION_CONFIGURED }}
+        run: |
+          if [ "$REVIEW_PROTECTION_CONFIGURED" != "true" ]; then
+            echo "Configure the security-review environment with required reviewers, then set SECURITY_REVIEW_PROTECTION_CONFIGURED=true."
+            exit 1
+          fi
+
+  security-review:
+    needs: [security-gate, security-review-config]
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.security-gate.outputs.decision == 'manual_review' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: security-review
+      url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Record protected security approval
+        run: |
+          echo "Manual security review approved through the protected security-review environment." >> "$GITHUB_STEP_SUMMARY"
+
+  deployment-authorization:
+    needs: [build-and-push, security-gate, security-review]
+    if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify deployment authorization
+        env:
+          BUILD_RESULT: ${{ needs.build-and-push.result }}
+          GATE_RESULT: ${{ needs.security-gate.result }}
+          GATE_DECISION: ${{ needs.security-gate.outputs.decision }}
+          REVIEW_RESULT: ${{ needs.security-review.result }}
+        run: |
+          if [ "$BUILD_RESULT" != "success" ] || [ "$GATE_RESULT" != "success" ]; then
+            echo "Build or security gate failed; deployment is not authorized."
+            exit 1
+          fi
+          if [ "$GATE_DECISION" = "approve" ]; then
+            exit 0
+          fi
+          if [ "$GATE_DECISION" = "manual_review" ] && [ "$REVIEW_RESULT" = "success" ]; then
+            exit 0
+          fi
+          echo "A protected security approval is required; deployment is not authorized."
+          exit 1
 
   trigger-jenkins-cd:
     # CD now lives entirely in Jenkins (see Jenkinsfile) - this just hands off
@@ -274,7 +332,7 @@ jobs:
     # yet" check happens inside the shell step instead, via a plain env-var
     # emptiness check - that exits 0 (not a failure) until the JENKINS_URL /
     # JENKINS_USER / JENKINS_API_TOKEN repo secrets are set.
-    needs: [build-and-push, security-gate]
+    needs: deployment-authorization
     if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     steps:
