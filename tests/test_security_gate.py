@@ -59,9 +59,34 @@ def gate_args(reports):
         model_scan_report=reports.model_scan,
         model_file=reports.model,
         model_checksum=reports.checksum,
+        commit_sha="abc123",
         output=reports.output,
         summary=reports.summary,
     )
+
+
+def write_trivy_findings(path, findings, targets=None):
+    targets = targets or ["site-packages"]
+    path.write_text(
+        json.dumps(
+            {
+                "Results": [
+                    {"Target": target, "Vulnerabilities": findings}
+                    for target in targets
+                ]
+            }
+        )
+    )
+
+
+def vulnerability(cve, severity, **fields):
+    return {
+        "VulnerabilityID": cve,
+        "PkgName": "example",
+        "InstalledVersion": "1.0.0",
+        "Severity": severity,
+        **fields,
+    }
 
 
 def set_cli_args(monkeypatch, args):
@@ -81,6 +106,7 @@ def set_cli_args(monkeypatch, args):
             "--model-file", str(args.model_file),
             "--model-checksum", str(args.model_checksum),
             "--image-ref", "ghcr.io/example/image@sha256:abc",
+            "--commit-sha", args.commit_sha,
             "--output", str(args.output),
             "--summary", str(args.summary),
         ],
@@ -126,25 +152,86 @@ def test_secret_or_kev_vulnerability_rejects(reports):
 
 
 def test_high_vulnerability_requires_manual_review(reports):
-    reports.trivy_fs.write_text(
-        json.dumps(
-            {
-                "Results": [
-                    {
-                        "Vulnerabilities": [
-                            {
-                                "VulnerabilityID": "CVE-2025-4321",
-                                "PkgName": "example",
-                                "Severity": "HIGH",
-                            }
-                        ]
-                    }
-                ]
-            }
-        )
+    write_trivy_findings(
+        reports.trivy_image,
+        [vulnerability("CVE-2025-4321", "HIGH")],
     )
     report = evaluate(gate_args(reports))
     assert report["decision"] == "manual_review"
+
+
+def test_source_only_critical_is_reported_but_does_not_block(reports):
+    write_trivy_findings(
+        reports.trivy_fs,
+        [vulnerability("CVE-2000-0000", "CRITICAL", FixedVersion="1.0.1")],
+    )
+
+    report = evaluate(gate_args(reports))
+
+    assert report["decision"] == "approve"
+    assert report["counts"]["vulnerabilities"] == 0
+    assert report["counts"]["source_vulnerabilities"] == 1
+    assert report["findings"][0]["disposition"] == "source_only"
+    summary = render_summary(report)
+    assert "Source-only CVEs" in summary
+    assert "`CVE-2000-0000`" in summary
+
+
+def test_fixable_runtime_critical_rejects_and_deduplicates(reports):
+    finding = vulnerability(
+        "CVE-2025-4321", "CRITICAL", FixedVersion="1.0.1"
+    )
+    write_trivy_findings(
+        reports.trivy_image,
+        [finding],
+        targets=["site-packages/a", "site-packages/b"],
+    )
+
+    report = evaluate(gate_args(reports))
+
+    assert report["decision"] == "reject"
+    assert report["counts"]["vulnerabilities"] == 1
+    assert len(report["reasons"]) == 1
+    assert report["findings"][0]["targets"] == [
+        "site-packages/a",
+        "site-packages/b",
+    ]
+
+
+def test_unfixed_runtime_critical_requires_manual_review(reports):
+    write_trivy_findings(
+        reports.trivy_image,
+        [vulnerability("CVE-2025-4321", "CRITICAL")],
+    )
+
+    report = evaluate(gate_args(reports))
+
+    assert report["decision"] == "manual_review"
+    assert "no fixed version reported" in report["reasons"][0]
+
+
+def test_not_affected_kev_finding_does_not_block(reports):
+    reports.kev.write_text(
+        json.dumps(
+            {
+                "dateReleased": "2026-03-10T00:00:00.000Z",
+                "vulnerabilities": [{"cveID": "CVE-2025-1234"}],
+            }
+        )
+    )
+    write_trivy_findings(
+        reports.trivy_image,
+        [
+            vulnerability(
+                "CVE-2025-1234", "CRITICAL", Status="not_affected"
+            )
+        ],
+    )
+
+    report = evaluate(gate_args(reports))
+
+    assert report["decision"] == "approve"
+    assert report["findings"][0]["disposition"] == "not_affected"
 
 
 def test_model_checksum_mismatch_rejects(reports):
@@ -191,26 +278,14 @@ def test_cli_writes_json_decision_and_returns_approve_exit_code(reports, monkeyp
     assert output["decision"] == "approve"
     assert output["model_sha256_verified"] is True
     assert output["image_ref"] == "ghcr.io/example/image@sha256:abc"
+    assert output["commit_sha"] == "abc123"
 
 
 def test_cli_manual_review_returns_review_exit_code(reports, monkeypatch):
     args = gate_args(reports)
-    reports.trivy_fs.write_text(
-        json.dumps(
-            {
-                "Results": [
-                    {
-                        "Vulnerabilities": [
-                            {
-                                "VulnerabilityID": "CVE-2025-4321",
-                                "PkgName": "example",
-                                "Severity": "HIGH",
-                            }
-                        ]
-                    }
-                ]
-            }
-        )
+    write_trivy_findings(
+        reports.trivy_image,
+        [vulnerability("CVE-2025-4321", "HIGH")],
     )
     set_cli_args(monkeypatch, args)
 

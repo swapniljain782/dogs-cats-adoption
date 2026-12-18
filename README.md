@@ -368,11 +368,16 @@ kubectl port-forward -n argocd svc/argocd-server 8080:443
 The GitHub Actions security gate runs before Jenkins CD. It creates a
 redacted Gitleaks report, Bandit and Trivy findings, an image SBOM, scans the
 model with PickleScan, and verifies the model SHA-256 and image Cosign
-signature. CISA KEV-listed vulnerabilities, Critical CVEs, detected secrets, or failed integrity checks reject the build.
-High/unknown CVEs and Medium/High Bandit findings require manual review. On
-`main`, manual-review decisions wait for approval through the protected
-`security-review` GitHub Environment before deployment; rejects and scanner
-errors remain blocking. The initial gate is deterministic; the
+signature. For deployment decisions, the image scan is authoritative:
+applicable CISA KEV CVEs and Critical CVEs with a fixed version reject the
+build; Critical CVEs without a reported fix, High/unknown CVEs, and
+Medium/High Bandit findings require manual review. Findings are deduplicated
+by CVE, package, and installed version. Filesystem-only CVEs remain in the
+report as source findings but do not block deployment. CVEs marked
+`not_affected` by Trivy do not trigger a block or review. On `main`,
+manual-review decisions wait for approval through the protected
+`security-review` GitHub Environment before deployment; hard rejects and
+scanner errors remain blocking. The initial gate is deterministic; the
 KEV-within-90-days classifier and context-aware thresholds will be added
 after the dissertation dataset and model are validated. The image is pushed
 before scanning so Trivy and Syft can inspect the registry artifact; this gate
