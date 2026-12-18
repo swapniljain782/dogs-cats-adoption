@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: ["**"]
+    paths-ignore:
+      - "deployment/k8s/kustomization.yaml"
   pull_request:
     branches: ["main"]
 
