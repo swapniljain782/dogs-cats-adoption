@@ -10,6 +10,11 @@ RUN apt-get update \
     zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
+# The Kubernetes workload runs as UID 10001; PyTorch's import path calls
+# getpass.getuser(), which requires that UID to exist in the passwd database.
+RUN groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid 10001 --create-home --home-dir /home/app --shell /usr/sbin/nologin app
+
 COPY requirements-runtime.txt .
 
 # TARGETARCH is set automatically by Buildx per-platform during a multi-arch
@@ -41,6 +46,7 @@ COPY ui/ ./ui/
 COPY artifacts/ ./artifacts/
 
 ENV MODEL_PATH=/app/artifacts/model.pt
+ENV HOME=/tmp
 ENV PYTHONUNBUFFERED=1
 ENV OMP_NUM_THREADS=1 \
     MKL_NUM_THREADS=1 \

@@ -5,16 +5,12 @@
 # swap the "Deploy" step for an SSH step (appleboy/ssh-action) targeting a real VM,
 # or point kubectl/Argo CD at a remote cluster instead.
 #
-# This is the Docker Compose deployment path. For Kubernetes, use
-# .github/workflows/cd-k8s.yml instead - enable only one of the two so they
-# don't race to redeploy the same image.
+# Optional manual-only alternative. Normal main-branch CD is handled by
+# Jenkins; this workflow must not race Jenkins or deploy to an ephemeral runner.
 name: CD (Docker Compose)
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    branches: ["main"]
-    types: [completed]
+  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
@@ -26,7 +22,6 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
