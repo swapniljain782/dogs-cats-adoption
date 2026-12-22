@@ -4,3 +4,16 @@ metadata:
   name: pet-adoption
   labels:
     app.kubernetes.io/part-of: pet-adoption-platform
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: pet-adoption-resource-budget
+  namespace: pet-adoption
+spec:
+  hard:
+    pods: "10"
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.cpu: "4"
+    limits.memory: 4Gi

@@ -8,6 +8,7 @@ services:
       - POSTGRES_DB=mlflow
       - POSTGRES_USER=mlflow
       - POSTGRES_PASSWORD=mlflow123
+    command: ["postgres", "-c", "max_connections=30", "-c", "shared_buffers=128MB"]
     ports:
       - "5432:5432"
     volumes:
@@ -17,6 +18,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    cpus: "0.50"
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 128
 
   mlflow-minio:
     image: minio/minio:RELEASE.2024-01-16T16-07-38Z
@@ -30,6 +35,10 @@ services:
       - "9001:9001"
     volumes:
       - mlflow-minio-data:/data
+    cpus: "0.50"
+    mem_limit: 512m
+    memswap_limit: 512m
+    pids_limit: 128
 
   mlflow-server:
     build:
@@ -57,6 +66,10 @@ services:
       --backend-store-uri postgresql://mlflow:mlflow123@mlflow-postgres:5432/mlflow
       --default-artifact-root s3://mlflow/
       --artifacts-destination s3://mlflow/
+    cpus: "0.50"
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 128
 
 volumes:
   mlflow-postgres-data:

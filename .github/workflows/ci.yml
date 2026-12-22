@@ -12,9 +12,14 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}/pet-classifier
 
+concurrency:
+  group: pet-adoption-ci
+  cancel-in-progress: false
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -43,6 +48,7 @@ jobs:
   build-and-push:
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       image_digest: ${{ steps.build.outputs.digest }}
     permissions:
@@ -122,6 +128,7 @@ jobs:
     needs: [test, build-and-push]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       decision: ${{ steps.policy.outputs.decision }}
     permissions:
@@ -275,6 +282,7 @@ jobs:
     needs: security-gate
     if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.security-gate.outputs.decision == 'manual_review' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Require protected environment configuration
         env:
@@ -289,6 +297,7 @@ jobs:
     needs: [security-gate, security-review-config]
     if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.security-gate.outputs.decision == 'manual_review' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     environment:
       name: security-review
       url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -301,6 +310,7 @@ jobs:
     needs: [build-and-push, security-gate, security-review]
     if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Verify deployment authorization
         env:
@@ -335,6 +345,7 @@ jobs:
     needs: deployment-authorization
     if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Trigger Jenkins CD pipeline
         env:
@@ -346,18 +357,51 @@ jobs:
             echo "JENKINS_URL not configured yet - skipping (expected until Jenkins secrets are set)."
             exit 0
           fi
+          if [ -z "$JENKINS_USER" ] || [ -z "$JENKINS_TOKEN" ]; then
+            echo "Jenkins URL is configured but Jenkins credentials are missing."
+            exit 1
+          fi
+
+          ready=0
+          for attempt in 1 2 3 4; do
+            if curl --fail --silent --show-error \
+              --connect-timeout 5 --max-time 10 \
+              --user "$JENKINS_USER:$JENKINS_TOKEN" \
+              "$JENKINS_URL/api/json?tree=mode" --output /dev/null; then
+              ready=1
+              break
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 5))
+              echo "Jenkins is not responding; retrying readiness check in ${delay}s ($attempt/4)."
+              sleep "$delay"
+            fi
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "Jenkins did not become reachable after bounded readiness checks."
+            exit 1
+          fi
+
           # -w prints the HTTP status code, -o captures the body separately -
           # curl -f alone hides the response body on error, which is exactly
           # what's needed to diagnose a failure (401 vs 403 vs 404 vs ngrok's
           # interstitial page all look identical as a bare exit code).
-          http_status=$(curl -s -X POST -o /tmp/jenkins_response.txt -w "%{http_code}" \
+          if ! http_status=$(curl --silent --show-error \
+            --connect-timeout 10 --max-time 30 \
+            -X POST -o /tmp/jenkins_response.txt -w "%{http_code}" \
             -u "$JENKINS_USER:$JENKINS_TOKEN" \
-            "$JENKINS_URL/job/pet-classifier-cd/buildWithParameters?IMAGE_TAG=${{ github.sha }}")
+            "$JENKINS_URL/job/pet-classifier-cd/buildWithParameters?IMAGE_TAG=${{ github.sha }}"); then
+            echo "Jenkins trigger request failed; it was not retried to avoid duplicate queued builds."
+            exit 1
+          fi
           echo "HTTP status: $http_status"
           echo "Response body:"
           cat /tmp/jenkins_response.txt
-          if [ "$http_status" -ge 400 ]; then
-            echo "Jenkins trigger failed."
-            exit 1
-          fi
+          case "$http_status" in
+            2[0-9][0-9]) ;;
+            *)
+              echo "Jenkins trigger failed."
+              exit 1
+              ;;
+          esac
           echo "Triggered Jenkins CD for image tag ${{ github.sha }}"

@@ -60,6 +60,13 @@ spec:
               value: "true"
           ports:
             - containerPort: 5000
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "768Mi"
           readinessProbe:
             httpGet:
               path: /health
