@@ -3,12 +3,14 @@ FROM python:3.11-slim
 WORKDIR /app
 
 # System deps needed by Pillow/torch runtime
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
     libjpeg62-turbo \
     zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt .
+COPY requirements-runtime.txt .
 
 # TARGETARCH is set automatically by Buildx per-platform during a multi-arch
 # build (amd64, arm64, etc.) - no need to pass it yourself.
@@ -22,13 +24,15 @@ COPY requirements.txt .
 # "no match for platform in manifest: not found" when pulling on an arm64
 # node (e.g. kind on Apple Silicon). On arm64, fall back to plain PyPI,
 # which does publish manylinux_aarch64 CPU wheels for the pinned torch
-# version in requirements.txt.
+# version in requirements-runtime.txt.
 ARG TARGETARCH
-RUN if [ "$TARGETARCH" = "amd64" ]; then \
-        pip install --no-cache-dir -r requirements.txt \
+RUN python -m pip install --no-cache-dir --upgrade \
+        pip==26.3.1 setuptools==84.1.0 wheel==0.46.2 \
+    && if [ "$TARGETARCH" = "amd64" ]; then \
+        python -m pip install --no-cache-dir -r requirements-runtime.txt \
             --extra-index-url https://download.pytorch.org/whl/cpu; \
     else \
-        pip install --no-cache-dir -r requirements.txt; \
+        python -m pip install --no-cache-dir -r requirements-runtime.txt; \
     fi
 
 COPY src/ ./src/

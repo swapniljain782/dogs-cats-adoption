@@ -250,6 +250,9 @@ git init && dvc init
 dvc remote add -d localstorage /tmp/dvc-storage
 ```
 
+The Docker image installs the smaller `requirements-runtime.txt` set; the full
+`requirements.txt` is for local development, training, and tests.
+
 ### 2. Data
 
 Download the Kaggle "Dogs vs Cats" dataset and place images under:
