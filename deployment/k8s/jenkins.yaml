@@ -11,7 +11,7 @@ metadata:
 spec:
   hard:
     pods: "1"
-    requests.cpu: "500m"
+    requests.cpu: "250m"
     requests.memory: 1Gi
     limits.cpu: "1"
     limits.memory: 2Gi
@@ -78,7 +78,7 @@ spec:
             - containerPort: 8080
           resources:
             requests:
-              cpu: "500m"
+              cpu: "250m"
               memory: "1Gi"
             limits:
               cpu: "1"
