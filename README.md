@@ -332,6 +332,32 @@ kubectl port-forward -n monitoring svc/prometheus-kube-prometheus-prometheus 909
 kubectl port-forward -n argocd svc/argocd-server 8080:443
 ```
 
+### Resource budgets
+
+The deployment configs cap resource use instead of allowing workloads to grow
+without bounds:
+
+| Workload | Bound |
+| --- | --- |
+| Jenkins controller | 1 CPU, 2 GiB memory, one executor and one pod |
+| Classifier | 500 millicores and 512 MiB per pod; HPA scales from 1 to at most 3 pods |
+| MLflow services | 500 millicores per service; 512 MiB for PostgreSQL and MinIO, 768 MiB for MLflow |
+| Monitoring Compose stack | 0.1–0.5 CPU and 64–512 MiB per service; Prometheus retains at most 7 days/1 GiB |
+| CI and deployment workflows | Serialized per workflow/deployment group |
+
+The Kubernetes resource quotas additionally cap the `pet-adoption` namespace
+at 4 CPU and 4 GiB of memory, and the Jenkins namespace at 1 CPU and 2 GiB.
+Apply the Jenkins controller limits with:
+
+```bash
+kubectl apply -f deployment/k8s/jenkins.yaml
+```
+
+The inference container also runs a single worker with bounded request
+concurrency and one numerical-library thread. These caps favor predictable
+resource usage over peak throughput; raise them deliberately if the workload
+needs more capacity.
+
 ---
 
 ## CI/CD Pipeline

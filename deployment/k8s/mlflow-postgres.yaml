@@ -29,6 +29,7 @@ spec:
       containers:
         - name: postgres
           image: postgres:15-alpine
+          args: ["-c", "max_connections=30", "-c", "shared_buffers=128MB"]
           env:
             - name: POSTGRES_DB
               value: mlflow
@@ -41,6 +42,13 @@ spec:
                   key: postgres-password
           ports:
             - containerPort: 5432
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
           volumeMounts:
             - name: postgres-data
               mountPath: /var/lib/postgresql/data

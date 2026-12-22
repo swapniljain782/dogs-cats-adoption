@@ -6,7 +6,7 @@ metadata:
   labels:
     app: pet-classifier
 spec:
-  replicas: 2
+  replicas: 1
   revisionHistoryLimit: 5
   strategy:
     type: RollingUpdate
@@ -40,6 +40,14 @@ spec:
           env:
             - name: MODEL_PATH
               value: /app/artifacts/model.pt
+            - name: OMP_NUM_THREADS
+              value: "1"
+            - name: MKL_NUM_THREADS
+              value: "1"
+            - name: OPENBLAS_NUM_THREADS
+              value: "1"
+            - name: NUMEXPR_NUM_THREADS
+              value: "1"
             # Enables API-key auth on /predict when the Secret exists (see
             # secret.example.yaml). `optional: true` means the deployment
             # still comes up without it - fine for demos, but set a real
@@ -76,11 +84,12 @@ spec:
             failureThreshold: 3
           resources:
             requests:
-              cpu: "250m"
+              cpu: "100m"
               memory: "256Mi"
             limits:
-              cpu: "1"
+              cpu: "500m"
               memory: "512Mi"
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 128Mi
