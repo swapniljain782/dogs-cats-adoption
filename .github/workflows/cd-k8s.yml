@@ -1,4 +1,5 @@
-# Kubernetes deployment path (alternative to cd-compose.yml - enable only one).
+# Optional manual-only Kubernetes deployment path. Normal main-branch CD is
+# handled by Jenkins; run this only when its KUBE_CONFIG secret is configured.
 #
 # Requires a repo secret `KUBE_CONFIG` containing a base64-encoded kubeconfig
 # for a reachable cluster (a local kind/minikube cluster exposed to a
@@ -7,10 +8,7 @@
 name: CD (Kubernetes)
 
 on:
-  workflow_run:
-    workflows: ["CI"]
-    branches: ["main"]
-    types: [completed]
+  workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
@@ -23,7 +21,6 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -41,9 +38,15 @@ jobs:
           sudo mv kustomize /usr/local/bin/
 
       - name: Configure kubeconfig
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG }}
         run: |
+          if [ -z "$KUBE_CONFIG" ]; then
+            echo "::error::Configure the KUBE_CONFIG repository secret before running this manual workflow."
+            exit 1
+          fi
           mkdir -p "$HOME/.kube"
-          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > "$HOME/.kube/config"
+          printf '%s' "$KUBE_CONFIG" | base64 -d > "$HOME/.kube/config"
 
       - name: Verify cluster connectivity
         run: kubectl cluster-info

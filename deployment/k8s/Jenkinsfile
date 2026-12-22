@@ -110,7 +110,22 @@ pipeline {
                             exit 1
                         fi
                         argocd app sync "$ARGOCD_APP" --server "$ARGOCD_SERVER" --auth-token "$ARGOCD_TOKEN" $ARGOCD_FLAGS --prune --timeout 180
-                        argocd app wait "$ARGOCD_APP" --server "$ARGOCD_SERVER" --auth-token "$ARGOCD_TOKEN" $ARGOCD_FLAGS --health --timeout 180
+                        argocd app wait "$ARGOCD_APP" --server "$ARGOCD_SERVER" --auth-token "$ARGOCD_TOKEN" $ARGOCD_FLAGS --sync --health --timeout 180
+                    '''
+                }
+            }
+        }
+
+        stage('Verify rollout and image') {
+            steps {
+                withEnv(["EXPECTED_IMAGE=${REGISTRY}/${IMAGE_NAME}:${params.IMAGE_TAG}"]) {
+                    sh '''
+                        actual_image=$(kubectl get deployment pet-classifier -n "$NAMESPACE" -o jsonpath='{.spec.template.spec.containers[0].image}')
+                        if [ "$actual_image" != "$EXPECTED_IMAGE" ]; then
+                            echo "Expected image $EXPECTED_IMAGE, found $actual_image."
+                            exit 1
+                        fi
+                        kubectl rollout status deployment/pet-classifier -n "$NAMESPACE" --timeout=180s
                     '''
                 }
             }
