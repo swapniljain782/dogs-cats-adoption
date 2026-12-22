@@ -11,9 +11,9 @@ metadata:
 spec:
   hard:
     pods: "1"
-    requests.cpu: "250m"
+    requests.cpu: "100m"
     requests.memory: 1Gi
-    limits.cpu: "1"
+    limits.cpu: "500m"
     limits.memory: 2Gi
 ---
 apiVersion: v1
@@ -78,10 +78,10 @@ spec:
             - containerPort: 8080
           resources:
             requests:
-              cpu: "250m"
+              cpu: "100m"
               memory: "1Gi"
             limits:
-              cpu: "1"
+              cpu: "500m"
               memory: "2Gi"
           volumeMounts:
             - name: jenkins-home

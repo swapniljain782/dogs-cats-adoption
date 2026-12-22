@@ -339,7 +339,7 @@ without bounds:
 
 | Workload | Bound |
 | --- | --- |
-| Jenkins controller | 1 CPU, 2 GiB memory, one executor and one pod |
+| Jenkins controller | 500 millicores, 2 GiB memory, one executor and one pod |
 | Classifier | 500 millicores and 512 MiB per pod; HPA scales from 1 to at most 3 pods |
 | MLflow services | 500 millicores per service; 512 MiB for PostgreSQL and MinIO, 768 MiB for MLflow |
 | Monitoring Compose stack | 0.1–0.5 CPU and 64–512 MiB per service; Prometheus retains at most 7 days/1 GiB |
