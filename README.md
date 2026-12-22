@@ -250,6 +250,9 @@ git init && dvc init
 dvc remote add -d localstorage /tmp/dvc-storage
 ```
 
+The Docker image installs the smaller `requirements-runtime.txt` set; the full
+`requirements.txt` is for local development, training, and tests.
+
 ### 2. Data
 
 Download the Kaggle "Dogs vs Cats" dataset and place images under:
@@ -391,6 +394,21 @@ Each GitHub Actions run also shows a security-gate summary with its decision,
 scan totals, reasons, and permitted next action. Rejections remain blocked
 before Jenkins; the full scanner reports and machine-readable decision are
 available in the `security-reports-<commit-sha>` workflow artifact.
+
+### Jenkins CI timing pilot
+
+`Jenkinsfile.ci-pilot` is a manual, tests-only benchmark. Configure a separate
+Jenkins Pipeline job to use this script path. It runs in its own unprivileged,
+ephemeral Kubernetes pod and uses the Jenkins inbound-agent port exposed by
+the in-cluster Jenkins Service. It installs the same `requirements.txt` used
+by GitHub Actions, runs pytest, and archives `ci-timing.json` and the JUnit
+report. The timing report separates dependency installation, test execution,
+and pipeline wall time. It does not build/push an image, run the security gate,
+or deploy; the existing GitHub Actions workflow remains authoritative until
+the benchmark is complete. Compare runs for the same commit, and keep
+cold-cache and warm-cache results separate. Jenkins must expose its inbound
+agent port inside the cluster, and its controller service account needs the
+namespace-scoped `pods/exec` permission for commands in the agent container.
 
 Before enabling manual-review approvals, create the `security-review`
 environment in repository settings, add the required reviewers, and then set
