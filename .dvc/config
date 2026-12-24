@@ -1,4 +1,4 @@
 [core]
-    remote = localstorage
-['remote "localstorage"']
-    url = /Users/swapnil/dvc-storage
+    remote = minio
+['remote "minio"']
+    url = s3://dvc-storage

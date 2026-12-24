@@ -245,13 +245,23 @@ End-to-end MLOps platform: data versioning, model training, experiment tracking,
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-
-git init && dvc init
-dvc remote add -d localstorage /tmp/dvc-storage
 ```
 
 The Docker image installs the smaller `requirements-runtime.txt` set; the full
 `requirements.txt` is for local development, training, and tests.
+This repository is already initialized with DVC and has `minio` configured as
+its default remote (`s3://dvc-storage`); do not run `dvc init` again. The DVC
+remote uses the cluster's MinIO S3 API. For local DVC commands, forward the
+MinIO service and keep the endpoint in the untracked local config:
+
+```bash
+kubectl port-forward -n pet-adoption svc/mlflow-minio 9000:9000
+dvc remote modify --local minio endpointurl http://127.0.0.1:9000
+```
+
+Provide `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` through the local
+environment (or a secret manager); do not commit credentials. From a pod in
+the cluster, use `http://mlflow-minio:9000` as the endpoint instead.
 
 ### 2. Data
 
@@ -261,6 +271,16 @@ Download the Kaggle "Dogs vs Cats" dataset and place images under:
 data/raw/cats/*.jpg
 data/raw/dogs/*.jpg
 ```
+
+After adding or updating the dataset, publish its DVC metadata and objects:
+
+```bash
+dvc add data/raw
+dvc push
+```
+
+On another checkout, use `dvc pull` before `dvc repro`. The remote must contain
+the objects referenced by `data/raw.dvc`.
 
 ### 3. Preprocess + Train
 
