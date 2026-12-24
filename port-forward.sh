@@ -81,7 +81,7 @@ start_all() {
     touch "$PIDFILE"
 
     # ── 1. Pet Classifier API ───────────────────────────────────────────────
-    kubectl port-forward -n pet-adoption "$PET_SVC" "${PET_CLASSIFIER_PORT}:80" &>/dev/null &
+    kubectl port-forward -n pet-adoption --address=0.0.0.0 "$PET_SVC" "${PET_CLASSIFIER_PORT}:80" &>/dev/null &
     echo $! >> "$PIDFILE"
     echo -e "  ${GREEN}✓${NC} Pet Classifier API          → http://localhost:${PET_CLASSIFIER_PORT}"
     echo -e "    ${YELLOW}├─${NC} /health"
@@ -90,12 +90,12 @@ start_all() {
     echo -e "    ${YELLOW}└─${NC} /ui/dashboard/"
 
     # ── 2. MLflow Tracking Server ───────────────────────────────────────────
-    kubectl port-forward -n pet-adoption "$MLFLOW_SVC" "${MLFLOW_UI_PORT}:5000" &>/dev/null &
+    kubectl port-forward -n pet-adoption --address=0.0.0.0 "$MLFLOW_SVC" "${MLFLOW_UI_PORT}:5000" &>/dev/null &
     echo $! >> "$PIDFILE"
     echo -e "  ${GREEN}✓${NC} MLflow Tracking Server       → http://localhost:${MLFLOW_UI_PORT}"
 
     # ── 3. MinIO Console ───────────────────────────────────────────────────
-    kubectl port-forward -n pet-adoption "$MINIO_SVC" "${MINIO_CONSOLE_PORT}:9001" &>/dev/null &
+    kubectl port-forward -n pet-adoption --address=0.0.0.0 "$MINIO_SVC" "${MINIO_CONSOLE_PORT}:9001" &>/dev/null &
     echo $! >> "$PIDFILE"
     echo -e "  ${GREEN}✓${NC} MinIO Console                → http://localhost:${MINIO_CONSOLE_PORT}"
     echo -e "    ${YELLOW}└─${NC} Login: mlflow / mlflow123"
@@ -117,7 +117,7 @@ start_all() {
     echo -e "  ${GREEN}✓${NC} Jenkins                      → http://localhost:${JENKINS_PORT}"
 
     # ── 7. ArgoCD ──────────────────────────────────────────────────────────
-    kubectl port-forward -n argocd "$ARGOCD_SVC" "${ARGOCD_PORT}:443" &>/dev/null &
+    kubectl port-forward -n argocd --address=0.0.0.0 "$ARGOCD_SVC" "${ARGOCD_PORT}:443" &>/dev/null &
     echo $! >> "$PIDFILE"
     echo -e "  ${GREEN}✓${NC} ArgoCD                       → https://localhost:${ARGOCD_PORT}"
 
