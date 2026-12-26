@@ -1,0 +1,29 @@
+name: zz-jenkins
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe
+        env:
+          J_URL: ${{ secrets.JENKINS_URL }}
+          J_IP: ${{ secrets.JENKINS_IP }}
+          J_USER: ${{ secrets.JENKINS_USER }}
+          J_TOKEN: ${{ secrets.JENKINS_API_TOKEN }}
+        run: |
+          set +e
+          if [ -z "$J_URL" ] && [ -n "$J_IP" ]; then J_URL="http://$J_IP:8083"; fi
+          echo "BASE=$J_URL USER=$J_USER"
+          dump() {
+            echo "###URL $1"
+            curl -s -m 25 -u "$J_USER:$J_TOKEN" "$1" | base64 -w0
+            echo
+          }
+          dump "$J_URL/api/json?tree=mode,nodeName,numExecutors,useSecurity"
+          dump "$J_URL/api/json?tree=jobs[name,url,color]"
+          dump "$J_URL/whoAmI/api/json"
+          dump "$J_URL/credentials/store/system/domain/_/api/json?tree=credentials[id,typeName,description]"
+          dump "$J_URL/computer/api/json?tree=computer[displayName,offline]"
+          dump "$J_URL/pluginManager/api/json?tree=plugins[shortName,version]"
