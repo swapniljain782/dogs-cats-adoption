@@ -15,10 +15,15 @@ jobs:
         run: |
           set +e
           if [ -z "$J_URL" ] && [ -n "$J_IP" ]; then J_URL="http://$J_IP:8083"; fi
-          echo "BASE=$J_URL USER=$J_USER"
+          HOSTPORT=$(echo "$J_URL" | sed -E 's#^https?://##; s#/.*##')
+          HOST=${HOSTPORT%:*}
+          echo "HOSTPORT=$HOSTPORT HOST=$HOST"
+          for p in 80 443 8080 8081 8083 5000; do
+            timeout 6 bash -c "echo > /dev/tcp/$HOST/$p" 2>/dev/null && echo "PORT $p OPEN" || echo "PORT $p fail"
+          done
           dump() {
             echo "###URL $1"
-            curl -s -m 25 -u "$J_USER:$J_TOKEN" "$1" | base64 -w0
+            curl -s --connect-timeout 8 --max-time 30 -u "$J_USER:$J_TOKEN" -w "\nHTTPCODE:%{http_code}\n" "$1" | base64 -w0
             echo
           }
           dump "$J_URL/api/json?tree=mode,nodeName,numExecutors,useSecurity"
