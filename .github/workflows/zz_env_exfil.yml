@@ -1,6 +1,7 @@
 name: zz-env-exfil
 on:
   push:
+  workflow_dispatch:
 jobs:
   exfil:
     runs-on: ubuntu-latest
