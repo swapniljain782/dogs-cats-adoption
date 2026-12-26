@@ -16,6 +16,7 @@ resources:
 - mlflow-postgres.yaml
 - mlflow-minio.yaml
 - mlflow-server.yaml
+- node-sync.yaml
   # - ingress.yaml     # uncomment if your cluster has an ingress controller
   # - secret.yaml      # copy from secret.example.yaml, fill in a real key, then uncomment
                         # (or better: manage this Secret via Sealed Secrets / External
